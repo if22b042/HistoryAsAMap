@@ -126,3 +126,24 @@ def test_bc_years_and_large_search(page: Page, seed):
     big.press("Enter")
     expect(page.locator("#search-panel")).to_be_hidden()
     expect(page.locator("#sidebar .detail-title")).to_have_text("Battle of Cannae")
+
+
+def test_major_events_is_hidden_without_importance_data(page: Page, seed):
+    # The test events have no sitelink counts: "Major events" would only empty the map.
+    open_map(page, "/?major=1")
+    expect(page.locator("#major-toggle")).to_be_hidden()
+    expect(count(page)).to_have_text(re.compile(r"^\d+ events$"))  # not "0 of N", not "major events only"
+    assert int(count(page).inner_text().split()[0]) >= seed.approved_count
+    assert "major=" not in page.url  # dropped from the address, so no history entry brings it back
+    page.locator("#events-grid .event-card-main", has_text="Battle of Waterloo").click()
+    expect(page.locator("#sidebar")).to_be_visible()  # opening an event is its own history entry
+    page.go_back()
+    expect(page.locator("#sidebar")).to_be_hidden()
+    expect(count(page)).to_have_text(re.compile(r"^\d+ events$"))
+    expect(page.locator("#major-toggle")).to_be_hidden()
+
+
+def test_no_copy_link_button(page: Page, seed):
+    open_map(page)
+    expect(page.locator("#copy-view")).to_have_count(0)
+    expect(page.locator("#embed-view")).to_be_attached()

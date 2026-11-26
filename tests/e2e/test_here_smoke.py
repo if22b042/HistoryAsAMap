@@ -39,7 +39,7 @@ def test_what_happened_here_lists_all_years_and_comes_back(page: Page, seed):
 def test_what_happened_here_on_a_phone(new_context, console_errors, base_url, seed):
     phone = console_errors.watch(new_context(viewport={"width": 375, "height": 812}, has_touch=True))
     page = phone.new_page()
-    page.goto(f"{base_url}/?view=9/{JERUSALEM.replace(',', '/')}")
+    page.goto(f"{base_url}/")  # no event open: "What happened here?" starts on Rome
     welcome = page.locator("#welcome")
     if welcome.is_visible():  # the first visit opens the welcome card
         page.locator("#welcome-close").click()
@@ -49,6 +49,29 @@ def test_what_happened_here_on_a_phone(new_context, console_errors, base_url, se
     pill.click()
     card = page.locator("#here")
     expect(card).to_be_visible()
-    expect(page.locator("#here-list .welcome-event")).to_have_count(3)
+    expect(page.locator("#here-list .welcome-event")).to_have_count(1)
     box = card.bounding_box()
     assert box["y"] > 812 * 0.4 and box["y"] + box["height"] <= 812 + 1  # a bottom sheet, map above it
+
+
+def test_what_happened_here_starts_at_the_last_event_looked_at(page: Page, seed):
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"/?event={seed.event_ids['Siege of Jerusalem (70 CE)']}")
+    expect(page.locator("#sidebar")).to_be_visible()
+    page.locator("#sidebar-close").click()  # the details hide the button
+    page.locator("#here-open").click()
+    card = page.locator("#here")
+    expect(card).to_be_visible()
+    expect(page.locator("#here-list .welcome-event-title")).to_have_text(SIEGES)
+    assert "here=31.776%2C35.234" in page.url
+
+
+def test_what_happened_here_starts_on_rome_without_an_event(page: Page, seed):
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto("/?view=5/50/-30")  # the map looks at the Atlantic: the start is still Rome
+    welcome = page.locator("#welcome")
+    if welcome.is_visible():
+        page.locator("#welcome-close").click()
+    page.locator("#here-open").click()
+    expect(page.locator("#here-list .welcome-event-title")).to_have_text(["Assassination of Julius Caesar"])
+    assert "here=41.893%2C12.483" in page.url
