@@ -53,6 +53,12 @@ def test_collection_story_follows_entry_order_with_links(client, make_event):
     assert [s["title"] for s in data["steps"]] == ["Unsafe", "Safe", "Battle of Zama"]
 
 
+def test_collection_story_map_link_opens_the_collection_map(client):
+    collection, _ = create(client)
+    data = payload(client.get(f"/collections/{collection.view_token}/story"))
+    assert data["map_url"] == f"/collections/{collection.view_token}/map"
+
+
 def test_a_long_collection_has_no_period_chapters(client, make_event):
     """Its order is the owner's, not the date's: the steps list stays flat."""
     collection, _ = create(client)
@@ -119,9 +125,11 @@ def test_tag_story_order_and_year_range(client, war):
     assert [s["year"] for s in data["steps"]] == sorted(s["year"] for s in data["steps"])
     assert data["kind"] == "tag" and data["intro"] == tag.display_range and data["path_default"] is False
     assert data["back_url"] == f"/?tag={tag.id}"
+    assert data["map_url"] == f"/?tag={tag.id}"  # the player's map control opens the map without years
     narrowed = payload(client.get(f"/story/tag/{tag.id}?from=1915&to=1930"))
     assert {s["title"] for s in narrowed["steps"]} == {"Mid A", "Mid B"}
     assert narrowed["back_url"] == f"/?tag={tag.id}&from=1915&to=1930"
+    assert narrowed["map_url"] == f"/?tag={tag.id}"  # from/to are dropped: the years reset
     assert payload(client.get(f"/story/tag/{tag.id}?from=junk"))["count"] == 4
 
 
@@ -160,6 +168,8 @@ def test_tag_part(client, make_event, monkeypatch):
     assert data["title"] == "Eastern Front" and data["intro"] == "Part of World War II"
     assert data["parts"] == ["World War II › Eastern Front"] and data["steps"][0]["part"] == 0
     assert "part=Q50" in data["back_url"]
+    with_years = payload(client.get(f"/story/tag/{tag.id}?part=Q50&from=1941&to=1942"))
+    assert with_years["map_url"] == f"/?tag={tag.id}&part=Q50"  # the part stays, the years go
     whole = payload(client.get(f"/story/tag/{tag.id}?part=Q999"))
     assert whole["count"] == 3 and whole["title"] == "World War II"
     assert payload(client.get(f"/story/tag/{tag.id}?part=bad"))["count"] == 3
