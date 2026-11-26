@@ -67,7 +67,7 @@ def test_embed_shows_a_linked_event(client, make_event):
 
 def test_full_map_offers_the_embed_snippet_and_the_collection_button(client):
     page = client.get("/").get_data(as_text=True)
-    assert 'id="copy-view"' in page and 'id="embed-view"' in page
+    assert 'id="copy-view"' not in page and 'id="embed-view"' in page
     assert page.count("data-collection-from-search>") == 2  # filter panel and big search
     assert 'data-from-search-url="/collections/from-search"' in page
 

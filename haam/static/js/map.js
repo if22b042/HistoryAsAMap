@@ -527,6 +527,7 @@ function showEvent(id, { fly = true, zoom = 6, record = true } = {}) {
 
   const newEvent = state.openId !== id;
   state.openId = id;
+  lastOpenedId = id;
   showSelection(event);
   sidebarContent.replaceChildren(...parts);
   const wasHidden = sidebar.hidden;
@@ -564,6 +565,7 @@ function showEvent(id, { fly = true, zoom = 6, record = true } = {}) {
 // cluster or dot, so it moves with it while zooming, and it moves on to the new cluster
 // or dot after every zoom or pan. In the heatmap (no markers) the dot is shown on its own.
 let selectedId = null;
+let lastOpenedId = null; // the last event whose details were open: "What happened here?" starts there
 let ringed = null; // the cluster or marker that carries the ring
 let standalone = null; // the selected marker, shown outside the clusters (heatmap, filtered out)
 let clustersLoading = false; // a chunked addLayers() is still running
@@ -1176,7 +1178,8 @@ function filtersFromUrl() {
     q: (params.get("q") || "").slice(0, 200),
     from: year("from"),
     to: year("to"),
-    major: params.get("major") === "1" && Boolean(majorButton), // only the main map has the importance data
+    // Only the main map has the importance data, and only when the feed carries it (else hidden).
+    major: params.get("major") === "1" && Boolean(majorButton) && !majorButton.hidden,
   };
 }
 
@@ -2280,7 +2283,7 @@ function setupFilterPanelToggle() {
 
 // ----------------------------------------------------------- shareable view
 // The address always says where the map is: ?view=zoom/lat/lng&base=terrain&heat=1&color=1
-// next to the filters, so a copied address (or the "Copy link" button) opens the same map.
+// next to the filters, so a copied address opens the same map.
 
 // A visitor who has touched the map is not moved again when a late chunk or a link would.
 let mapTouched = false;
@@ -2317,25 +2320,6 @@ new MutationObserver(() => {
   lastBase = base;
   syncView();
 }).observe(map.getContainer(), { attributes: true, attributeFilter: ["class"] });
-
-function setupCopyView() {
-  const button = document.getElementById("copy-view");
-  if (!button) return;
-  const label = button.querySelector("span");
-  const original = label.textContent;
-  button.addEventListener("click", async () => {
-    const url = new URL(window.location);
-    writeViewParams(url);
-    try {
-      await navigator.clipboard.writeText(url.href);
-    } catch {
-      window.prompt("Copy this link to the view:", url.href); // no clipboard access: let them copy it
-      return;
-    }
-    label.textContent = "Link copied";
-    setTimeout(() => { label.textContent = original; }, 1600);
-  });
-}
 
 // ---------------------------------------------------------- embed this map
 // "Embed this map": the <iframe> HTML for /embed with this view's address. The element is
@@ -2868,11 +2852,14 @@ function buildHereLayer() {
   hereLayer = L.layerGroup([hereCircle, herePin]);
 }
 
-/** Open the view at a point (default: the map centre) and fit the map to its circle. */
+/** Open the view at a point (default: the open event, else Rome) and fit the map to its circle. */
 function openHere(view = null, { fit = true } = {}) {
-  const centre = map.getCenter().wrap();
+  // Start at the event looked at last (its details hide this button, so it is usually closed
+  // by now), else on Rome, rather than wherever the map happens to be.
+  const lastEvent = state.eventsById.get(state.openId ?? lastOpenedId);
+  const fallback = lastEvent ? { lat: lastEvent.lat, lng: lastEvent.lon } : { lat: 41.893, lng: 12.483 };
   const wasOpen = Boolean(here);
-  here = { lat: view?.lat ?? centre.lat, lng: view?.lng ?? centre.lng, km: view?.km ?? HERE_KM, all: false };
+  here = { lat: view?.lat ?? fallback.lat, lng: view?.lng ?? fallback.lng, km: view?.km ?? HERE_KM, all: false };
   hereReturn = null;
   if (!wasOpen) hereReturnFocus = document.activeElement;
   if (!hereLayer) buildHereLayer();
@@ -3164,6 +3151,17 @@ async function loadChunked(manifest) {
     const { min, max } = slider.options.range;
     slider.set([urlYears.from ?? min, urlYears.to ?? max]);
   }
+  // No importance data in this feed: "Major events" would only empty the map, so hide it.
+  // Not after a failed chunk: the missing events may be the ones that carry it.
+  if (majorButton && !failed.length && !state.events.some((event) => (event.imp || 0) > 0)) {
+    majorButton.hidden = true;
+    if (state.major) {
+      state.major = false;
+      renderMajorToggle();
+      listLimit = LIST_PAGE;
+      applyFilters();
+    }
+  }
   finishRender(); // the count without "still loading"
   performance.mark("haam:all-markers");
 
@@ -3228,7 +3226,6 @@ async function init() {
   setupColorToggle();
   setupListSort();
   setupFilterPanelToggle();
-  setupCopyView();
   setupEmbed();
   setupEmbedBrand();
   setupCollectionFromSearch();
