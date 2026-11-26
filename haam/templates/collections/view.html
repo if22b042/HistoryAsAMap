@@ -31,9 +31,11 @@
         <a class="btn btn-secondary" href="{{ url_for('collections.full_map', view_token=collection.view_token) }}"
            title="The full map – filters, search, timeline – with only this collection's entries">
           <i class="fas fa-map" aria-hidden="true"></i> Map view</a>
+        {% if quiz_ok %}
         <a class="btn btn-secondary" href="{{ url_for('game.page', mode='practice', collection=collection.view_token) }}"
            title="Five questions: pin where this collection's events happened">
           <i class="fas fa-gamepad" aria-hidden="true"></i> Play as a quiz</a>
+        {% endif %}
       {% endif %}
       {% if editable %}
         <a class="btn btn-primary" href="{{ url_for('collections.manage', view_token=collection.view_token) }}"><i class="fas fa-edit" aria-hidden="true"></i> Edit collection</a>

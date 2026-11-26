@@ -427,13 +427,17 @@ def new_practice_seed() -> str:
 
 
 def collection_event_ids(view_token: str) -> list[int] | None:
-    """Approved main-map events of a viewable collection; None when there is no such collection."""
+    """The playable events of a viewable collection; None when there is no such collection.
+
+    Playable as in ``_candidates``: approved main-map events whose title does not name a
+    country, so the collection page offers the quiz exactly when the game can serve it.
+    """
     collection = db.session.scalar(select(Collection).where(Collection.view_token == view_token))
     if collection is None or collection.is_hidden:
         return None
-    stmt = (select(CollectionEntry.event_id).join(Event, Event.id == CollectionEntry.event_id)
+    stmt = (select(Event.id, Event.title, Event.country).join(CollectionEntry, CollectionEntry.event_id == Event.id)
             .where(CollectionEntry.collection_id == collection.id, Event.status == Status.APPROVED))
-    return sorted(set(db.session.scalars(stmt)))
+    return sorted({r.id for r in db.session.execute(stmt) if not names_a_country(r.title, r.country)})
 
 
 MIN_COLLECTION_EVENTS = EVENTS_PER_DAY
@@ -565,8 +569,8 @@ def pair_events(seed: str) -> list[tuple[Event, Event]]:
 
 
 def pair_clue(event: Event) -> dict:
-    """What the player sees of one event of a pair: no year, place or id."""
-    return {"title": hard_title(event.title), "excerpt": hide_years(excerpt(event)),
+    """What the player sees of one event of a pair: no year or id; place names stay."""
+    return {"title": hard_title(event.title), "excerpt": hide_years(excerpt(event, hide_place=False)),
             "category": event.category.value}
 
 
@@ -716,8 +720,9 @@ def _hide_place(text: str, event: Event) -> str:
     return _PLACEHOLDER.sub(lambda m: labels[int(m.group(1))], text)
 
 
-def excerpt(event: Event) -> str:
-    """The first sentence or two of the summary, with countries and nationalities hidden."""
+def excerpt(event: Event, hide_place: bool = True) -> str:
+    """The first sentence or two of the summary, with countries and nationalities hidden
+    unless ``hide_place`` is False."""
     paragraph = next((p for p in (event.summary or "").split("\n") if p.strip()), "").strip()
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", paragraph)
     text = ""
@@ -725,7 +730,9 @@ def excerpt(event: Event) -> str:
         text = f"{text} {sentence}".strip()
         if len(text) >= EXCERPT_MIN:
             break
-    text = _hide_place(text, event)  # first: the labels are longer than the words they replace
+    # The place game hides countries; a chronology clue keeps them (only years are hidden).
+    if hide_place:
+        text = _hide_place(text, event)  # first: the labels are longer than the words they replace
     if len(text) > EXCERPT_MAX:
         text = text[:EXCERPT_MAX].rsplit(" ", 1)[0]
         if text.count("[") > text.count("]"):  # do not cut a label in half

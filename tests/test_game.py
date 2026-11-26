@@ -762,6 +762,17 @@ def test_pairs_hide_the_years_and_ids(client, many_events):
     assert '"id"' not in raw and '"lat"' not in raw and '"year"' not in raw
 
 
+def test_pair_clue_keeps_places_but_hides_years(app, make_event):
+    # "Which came first?" asks about time: countries and peoples stay, only years go.
+    event = make_event("Battle of X (1808)", year=1808, country="Spain",
+                       summary="The Spanish army fought the Battle of X in Spain in 1808.")
+    clue = game.pair_clue(event)
+    assert clue["title"] == "Battle of X"  # hard_title still blanks the year in the title
+    assert "Spain" in clue["excerpt"] and "Spanish" in clue["excerpt"] and "[" not in clue["excerpt"]
+    assert "1808" not in clue["excerpt"] and game.HIDDEN in clue["excerpt"]
+    assert "Spain" not in game.excerpt(event)  # the "where" game still hides it
+
+
 def test_pairs_are_five_to_three_hundred_years_apart(app, many_events):
     pairs = game.pair_events("0" * 32)
     assert len(pairs) == game.PAIRS_PER_SET

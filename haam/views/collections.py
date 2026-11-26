@@ -5,6 +5,7 @@ from flask_wtf.csrf import generate_csrf
 from sqlalchemy import func, select
 
 from haam import collections_service as service
+from haam import game
 from haam import mail
 from haam.auth import is_admin
 from haam.collections_service import CollectionError, CustomEntryData, DuplicateEntry
@@ -276,10 +277,14 @@ def gone(_error):
 @bp.get("/<view_token>")
 def view(view_token: str):
     collection, editable = _viewable_or_410(view_token)
+    # The quiz refuses collections with too few playable events: offer it only when it plays.
+    ids = game.collection_event_ids(collection.view_token) if collection.entries else None
+    quiz_ok = ids is not None and len(ids) >= game.MIN_COLLECTION_EVENTS
     return render_template(
         "collections/view.html",
         collection=collection,
         editable=editable,
+        quiz_ok=quiz_ok,
         share_url=_share_url(collection),
         entries_data=[entry.to_dict() for entry in collection.entries],
         report_form=ReportForm(),

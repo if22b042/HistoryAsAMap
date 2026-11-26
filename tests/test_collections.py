@@ -213,6 +213,34 @@ def test_collection_badges(client, wiki, make_event):
 
 # -------------------------------------------------------------- gallery
 
+def test_quiz_link_needs_five_playable_events(client, make_event):
+    collection, _ = create(client)
+    base = f"/collections/{collection.view_token}"
+    for n in range(4):
+        event = make_event(f"Battle number {n}", year=1800 + n)
+        assert client.post(f"{base}/entries/event", data={"event_id": event.id}).status_code == 302
+    html = client.get(base).get_data(as_text=True)
+    assert "Play as a quiz" not in html
+    assert "Play story" in html and "Map view" in html  # only the quiz needs five events
+
+    fifth = make_event("Battle number 4", year=1804)
+    assert client.post(f"{base}/entries/event", data={"event_id": fifth.id}).status_code == 302
+    assert "Play as a quiz" in client.get(base).get_data(as_text=True)
+
+
+
+def test_quiz_link_ignores_events_the_game_cannot_play(client, make_event):
+    # A title that names a country gives the answer away: the game drops it, so must the link.
+    collection, _ = create(client)
+    base = f"/collections/{collection.view_token}"
+    titles = ["Battle number 0", "Battle number 1", "Battle number 2", "Battle number 3", "Invasion of Spain"]
+    for n, title in enumerate(titles):
+        event = make_event(title, year=1800 + n)
+        assert client.post(f"{base}/entries/event", data={"event_id": event.id}).status_code == 302
+    assert "Play as a quiz" not in client.get(base).get_data(as_text=True)
+    rounds = client.get(f"/api/game/practice?collection={collection.view_token}").get_json()
+    assert rounds["rounds"] == [] and "4 playable events" in rounds["message"]
+
 def test_gallery_lists_public_collections_with_entries(app, client):
     public, _ = create(client, title="Public one")
     create(client, title="Unlisted one", public=False)
