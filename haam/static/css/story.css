@@ -105,6 +105,7 @@
 }
 .story-buttons { display: flex; align-items: center; gap: var(--s2); }
 .story-buttons .icon-btn[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.story-map-link { flex: none; white-space: nowrap; }
 .story-counter { margin-left: auto; color: var(--muted); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
 .story-range { display: block; width: 100%; height: var(--ctl); margin: var(--s1) 0 0; accent-color: var(--primary); cursor: pointer; }
 

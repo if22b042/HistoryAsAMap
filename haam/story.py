@@ -120,11 +120,11 @@ def _years(steps: list[dict]) -> str:
     return first if first == last else f"{first} – {last}"
 
 
-def _payload(*, kind, title, intro, steps, parts, back_url, back_label, path_default,
+def _payload(*, kind, title, intro, steps, parts, back_url, map_url, back_label, path_default,
              story_endpoint, embed_endpoint, **url_args) -> dict:
     return {
         "kind": kind, "title": title, "intro": intro, "years": _years(steps), "count": len(steps),
-        "back_url": back_url, "back_label": back_label,
+        "back_url": back_url, "map_url": map_url, "back_label": back_label,
         "story_url": url_for(story_endpoint, _external=True, **url_args),
         "embed_url": url_for(embed_endpoint, _external=True, **url_args),
         "path_default": path_default, "steps": steps, "parts": parts,
@@ -138,6 +138,7 @@ def collection_story(collection) -> dict:
         kind="collection", title=collection.title, intro=collection.description or "",
         steps=collection_steps(collection), parts=[],
         back_url=url_for("collections.view", view_token=collection.view_token),
+        map_url=url_for("collections.full_map", view_token=collection.view_token),
         back_label="Back to the collection", path_default=True,
         story_endpoint="collections.story", embed_endpoint="collections.embed",
         view_token=collection.view_token)
@@ -152,6 +153,8 @@ def tag_story(tag, year_from: int | None, year_to: int | None, part_qid: str | N
     payload = _payload(
         kind="tag", title=title, intro=intro, steps=steps, parts=parts,
         back_url=url_for("public.index", **{k: v for k, v in given.items() if v is not None}),
+        # The player's map control keeps tag and part but drops from/to: the years reset.
+        map_url=url_for("public.index", **{k: given[k] for k in ("tag", "part") if given[k] is not None}),
         back_label="Back to the map", path_default=False,
         story_endpoint="public.tag_story", embed_endpoint="public.tag_story_embed", tag_id=tag.id)
     payload["page_url"] = seo.tag_path(tag)  # the tag's landing page: its parts, timeline and all its events

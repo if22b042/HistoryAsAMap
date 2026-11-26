@@ -99,3 +99,22 @@ def test_tag_story_in_date_order_with_the_path_off(page: Page, seed):
     page.keyboard.press("ArrowRight")  # Midway to Stalingrad: across the date line
     expect(counter).to_have_text("2 / 5")
     expect(page.locator("path.story-path")).to_have_count(1)
+
+
+def test_back_to_the_map_from_a_running_story_resets_the_years(page: Page, seed):
+    tag_id = seed.tag_ids["World War II"]
+    page.goto(f"/story/tag/{tag_id}?from=1940&to=1942")
+    back = page.get_by_role("link", name="Back to the map, all years")  # the player's, not the header's
+    page.get_by_role("button", name="Start").click()
+    expect(back).to_be_visible()
+    back.click()
+    expect(page).to_have_url(re.compile(rf"/\?tag={tag_id}(&|$)"))
+    expect(page.locator("#result-count")).to_have_text(re.compile(r"\d+ events$"))
+    assert "from=" not in page.url and "to=" not in page.url
+
+
+def test_back_to_the_map_from_a_collection_story(page: Page, seed):
+    page.goto(_story(seed))
+    page.get_by_role("button", name="Start").click()
+    page.locator(".story-map-link").click()
+    expect(page).to_have_url(re.compile(rf"/collections/{seed.public_collection_token}/map"))

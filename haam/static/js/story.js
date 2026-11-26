@@ -178,7 +178,14 @@ function start(story) {
   const nextBtn = button("Next step", "forward-step");
   const counter = el("span", "story-counter");
   counter.id = "story-counter";
-  row.append(prevBtn, playBtn, nextBtn, counter);
+  // Part of the controls, so it shows once the story started; the map opens without the years.
+  const mapLink = el("a", "btn btn-secondary btn-small story-map-link");
+  mapLink.href = story.map_url;
+  mapLink.append(icon("map"), " Back to the map");
+  // The header's back link keeps the years; this one drops them, so screen readers hear the difference.
+  mapLink.setAttribute("aria-label", "Back to the map, all years");
+  if (embed) { mapLink.target = "_blank"; mapLink.rel = "noopener"; }
+  row.append(prevBtn, playBtn, nextBtn, counter, mapLink);
   const range = el("input", "story-range");
   range.type = "range";
   range.id = "story-range";
