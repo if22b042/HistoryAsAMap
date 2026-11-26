@@ -259,7 +259,7 @@ def practice():
         return response
 
     if only_ids is not None and len(only_ids) < game.MIN_COLLECTION_EVENTS:
-        return too_few(f"This collection has {len(only_ids)} approved events from the main map; "
+        return too_few(f"This collection has {len(only_ids)} playable events from the main map; "
                        f"a quiz needs at least {game.MIN_COLLECTION_EVENTS}.")
     events = game.practice_events(seed, era, category, only_ids, _family(tag))
     # A pick takes every candidate when there are fewer than five: this is the tag's count.
