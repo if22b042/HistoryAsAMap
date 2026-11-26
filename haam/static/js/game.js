@@ -296,7 +296,7 @@ function renderProgress() {
   });
 }
 
-/** Hints bought for a round: {1: description, 2: country}. The second one costs 50% of the round in total. */
+/** Hints bought for a round: {1: description, 2: place}. The second one costs 50% of the round in total. */
 const HINT_COSTS = { 1: "20%", 2: "50%" };
 
 function hintsOf(index) {
@@ -315,14 +315,20 @@ function renderHint(index) {
   const box = $("hint-text");
   box.replaceChildren();
   if (hints[1]) {
-    const line = hints[1].kind === "region" ? `Hint: it happened in ${hints[1].text}.` : `Hint: ${hints[1].text}`;
+    // A round saved before the description moved into the hint still holds its excerpt, and the hint only the rest.
+    const lead = record.rounds[index].excerpt && hints[1].kind === "description" ? `${record.rounds[index].excerpt} ` : "";
+    const line = hints[1].kind === "region" ? `Hint: it happened in ${hints[1].text}.` : `Hint: ${lead}${hints[1].text}`;
     box.append(el("span", "game-hint-line", line));
   }
-  if (hints[2]) box.append(el("span", "game-hint-line", `Second hint: it happened in ${hints[2].text}.`));
+  if (hints[2]) {
+    // Newer saves hold a phrase ("in modern-day Algeria"), older ones and regions a bare name ("Algeria").
+    const where = hints[2].kind === "country" && /^in /.test(hints[2].text) ? hints[2].text : `in ${hints[2].text}`;
+    box.append(el("span", "game-hint-line", `Second hint: it happened ${where}.`));
+  }
   box.hidden = !level;
   const button = $("hint-btn");
   button.hidden = level >= 2;
-  $("hint-label").textContent = level === 0 ? "Hint: more of the description" : "Second hint: the country";
+  $("hint-label").textContent = level === 0 ? "Hint: the description" : "Second hint: the country";
   $("hint-cost").textContent = `(−${HINT_COSTS[level + 1] || ""} of this round${level ? " in total" : ""})`;
 }
 
@@ -368,8 +374,6 @@ function renderRound() {
   const category = $("round-category");
   category.firstElementChild.className = `dot dot-${round.category}`;
   category.lastElementChild.textContent = CATEGORY_LABELS[round.category] || round.category;
-  $("round-excerpt").textContent = round.excerpt;
-  $("round-excerpt").hidden = !round.excerpt;
   renderHint(index);
 
   $("round-guess").hidden = showingResult;
@@ -401,8 +405,10 @@ function renderRound() {
       : `Your year ${formatYear(guess.year)} was ${plural(guess.yearError, "year")} off: `
         + `it was ${guess.answer.date}.`;
   }
-  $("result-answer").textContent = guess.answer.country
-    ? `${guess.answer.title} took place in ${guess.answer.country}.`
+  // Older saves have the country but no phrase.
+  const place = guess.answer.place || (guess.answer.country ? `in ${guess.answer.country}` : null);
+  $("result-answer").textContent = place
+    ? `${guess.answer.title} took place ${place}.`
     : `The red dot marks where ${guess.answer.title} took place.`;
   const wiki = safeWikipediaUrl(guess.answer.wiki_url);
   $("result-wiki").hidden = !wiki;
@@ -976,7 +982,42 @@ function renderPairs() {
   $("pairs-next").focus({ preventScroll: true });
 }
 
+/** Personal records on this device: sets, best and average score, longest run of correct answers across sets. */
+const PAIRS_KEY = "haam-pairs-v1";
+
+function loadPairsRecords() {
+  const empty = { sets: 0, best: 0, sum: 0, run: 0, longest: 0, lastSeed: null };
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PAIRS_KEY));
+    if (parsed && typeof parsed === "object") return { ...empty, ...parsed };
+  } catch (e) { /* storage blocked or corrupt */ }
+  return empty;
+}
+
+/** Count the finished set once: showing its summary again (same seed) must not add it twice. */
+function updatePairsRecords() {
+  const records = loadPairsRecords();
+  if (records.lastSeed !== pairsPuzzle.seed) {
+    records.sets += 1;
+    records.sum += pairsCorrect();
+    records.best = Math.max(records.best, pairsCorrect());
+    for (const g of pairsGuesses) {
+      records.run = g.correct ? records.run + 1 : 0;
+      records.longest = Math.max(records.longest, records.run);
+    }
+    records.lastSeed = pairsPuzzle.seed;
+    try {
+      localStorage.setItem(PAIRS_KEY, JSON.stringify(records));
+    } catch (e) { /* storage blocked or full: the game still works without it */ }
+  }
+  return records;
+}
+
 function renderPairsSummary() {
+  const records = updatePairsRecords();
+  $("pairs-records").hidden = false;
+  $("pairs-records").textContent = `Your records on this device: ${plural(records.sets, "set")} played · best ${records.best}/${pairsPuzzle.rounds.length}`
+    + ` · average ${(records.sum / records.sets).toFixed(1)} · longest run ${records.longest} correct`;
   $("pairs-total").textContent = String(pairsCorrect());
   $("pairs-max").textContent = `/ ${pairsPuzzle.rounds.length} correct`;
   const list = $("pairs-list");

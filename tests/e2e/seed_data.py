@@ -62,6 +62,28 @@ EVENTS = [
     ("Skirmish south of Jerusalem (1948)", 1948, "1948", 31.240, 35.229, M, []),
 ]
 
+# The country of each event: the game says "took place in modern-day Greece" for a BC event
+# in a country founded later, and "in the United States" for one after its founding.
+COUNTRIES = {
+    **dict.fromkeys(["Battle of Marathon", "Battle of Salamis", "Battle of Thermopylae"], "Greece"),
+    "Battle of the Aegates": "Italy", "Battle of Cannae": "Italy", "Battle of Zama": "Tunisia",
+    "Assassination of Julius Caesar": "Italy", "Battle of the Teutoburg Forest": "Germany",
+    "Battle of Hastings": "England", "Sealing of Magna Carta": "England",
+    "Fall of Constantinople": "Turkey", "Publication of De revolutionibus": "Poland",
+    "Discovery of the Galilean moons": "Italy", "Peace of Westphalia": "Germany",
+    "Publication of the Principia": "England", "Lisbon earthquake": "Portugal",
+    "Battle of Trafalgar": "Spain", "Battle of Austerlitz": "Czech Republic",
+    "Battle of Borodino": "Russia", "Battle of Waterloo": "Belgium", "Congress of Vienna": "Austria",
+    "Eruption of Mount Tambora": "Indonesia", "Eruption of Krakatoa": "Indonesia",
+    **dict.fromkeys(["Battle of Hampton Roads", "Battle of Antietam", "Battle of Gettysburg",
+                     "Surrender at Appomattox", "First flight of the Wright Flyer", "Trinity nuclear test",
+                     "Launch of Apollo 11"], "United States"),
+    "Battle of Midway": "United States", "Battle of Stalingrad": "Russia", "Normandy landings": "France",
+    "Yalta Conference": "Ukraine",
+    **dict.fromkeys(["Siege of Jerusalem (587 BC)", "Siege of Jerusalem (70 CE)", "Siege of Jerusalem (1187)",
+                     "Skirmish south of Jerusalem (1948)"], "Israel"),
+}
+
 # Waiting for review; its summary is too short for the game, so approving it in the
 # admin test never changes which events the game picks.
 PENDING = ("Eruption of Mount Vesuvius", 79, "24 August AD 79", 40.821, 14.426, NAT, [])
@@ -86,6 +108,7 @@ def _event(row, status: Status, summary: str, tags: dict[str, Tag]) -> Event:
     return Event(
         title=title, year=year, date_label=date_label, summary=summary,
         wiki_url=canonical_url(title), lat=lat, lon=lon, category=category, status=status,
+        country=COUNTRIES.get(title),
         tags=[tags[name] for name in tag_names],
     )
 

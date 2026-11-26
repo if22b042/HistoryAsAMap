@@ -33,6 +33,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
+from haam.data.country_founded import place_phrase
 from haam.data.place_words import COUNTRIES, NATIONALITIES
 from haam.data.regions import region_at, region_of_word
 from haam.dates import MONTHS
@@ -48,7 +49,7 @@ MAX_POINTS = 5000
 # A daily game never reuses an event of the last RECENT_DAYS days (if enough others exist).
 RECENT_DAYS = 180
 # Share of a round's points a hint costs.
-# Optional hints, each level in total: 1 = more of the description, 2 = the country.
+# Optional hints, each level in total: 1 = the description, 2 = the country.
 HINT_PENALTIES = (0.0, 0.2, 0.5)
 HINT_MAX_CHARS = 420
 # The first daily game; older dates have no game.
@@ -792,7 +793,7 @@ def round_dict(index: int, event: Event, hard: bool = False) -> dict:
     """What the player sees before guessing: no coordinates, country, id or link.
 
     In hard mode the year is an answer too, so it is left out and hidden in the
-    title and excerpt.
+    title. The description only comes with the first hint (:func:`hint_dict`).
     """
     if hard:
         return {
@@ -800,7 +801,6 @@ def round_dict(index: int, event: Event, hard: bool = False) -> dict:
             "title": hard_title(event.title),
             "date": None,
             "year": None,
-            "excerpt": hide_years(excerpt(event)),
             "category": event.category.value,
         }
     return {
@@ -808,7 +808,6 @@ def round_dict(index: int, event: Event, hard: bool = False) -> dict:
         "title": event.title,
         "date": event.date_label or event.display_year,
         "year": event.year,
-        "excerpt": excerpt(event),
         "category": event.category.value,
     }
 
@@ -846,16 +845,26 @@ def more_description(event: Event, hard: bool = False) -> str:
     return text
 
 
+def description(event: Event, hard: bool = False) -> str:
+    """The excerpt followed by the rest of the summary (countries hidden, years too in hard mode)."""
+    first = excerpt(event)
+    if hard:
+        first = hide_years(first)
+    # A cut excerpt ends in "…": the rest would not follow on from it.
+    rest = "" if first.endswith("…") else more_description(event, hard)
+    return f"{first} {rest}".strip()
+
+
 def hint_dict(event: Event, level: int = 1, hard: bool = False) -> dict:
-    """What a hint reveals. Level 1: more of the description (the region when there is none).
-    Level 2: the country (the region when it is unknown)."""
+    """What a hint reveals. Level 1: the description (the region when there is none).
+    Level 2: the country (the region when it is unknown), as "in modern-day Algeria"."""
     if level == 1:
-        text = more_description(event, hard)
+        text = description(event, hard)
         if text:
             return {"level": 1, "kind": "description", "text": text}
         return {"level": 1, "kind": "region", "text": region_at(event.lat, event.lon)}
     if event.country:
-        return {"level": 2, "kind": "country", "text": event.country}
+        return {"level": 2, "kind": "country", "text": place_phrase(event.country, event.year)}
     return {"level": 2, "kind": "region", "text": region_at(event.lat, event.lon)}
 
 
@@ -871,6 +880,7 @@ def answer_dict(event: Event) -> dict:
         "lat": event.lat,
         "lon": event.lon,
         "country": event.country,
+        "place": place_phrase(event.country, event.year),
         "wiki_url": event.wiki_url,
         "year": event.year,
         "display_year": event.display_year,

@@ -118,13 +118,12 @@
       <h2 id="round-title"></h2>
       <p class="game-round-date"><i class="far fa-calendar-alt" aria-hidden="true"></i> <span id="round-date"></span>
         <span class="game-category" id="round-category"><span class="dot" aria-hidden="true"></span><span></span></span></p>
-      <p class="game-round-excerpt" id="round-excerpt"></p>
 
       <div id="round-guess">
         <div class="game-hint-box" id="hint-box">
           <button class="btn btn-secondary btn-small" type="button" id="hint-btn"
-                  title="Reveal more of the description (costs 20% of this round's points); a second hint then gives the country (50% in total).">
-            <i class="far fa-lightbulb" aria-hidden="true"></i> <span id="hint-label">Hint: more of the description</span> <span class="game-hint-cost" id="hint-cost">(−20% of this round)</span></button>
+                  title="Reveal the description (costs 20% of this round's points); a second hint then gives the country (50% in total).">
+            <i class="far fa-lightbulb" aria-hidden="true"></i> <span id="hint-label">Hint: the description</span> <span class="game-hint-cost" id="hint-cost">(−20% of this round)</span></button>
           <p class="game-hint-text" id="hint-text" hidden aria-live="polite"></p>
         </div>
         <div class="game-year" id="round-year" hidden>
@@ -188,6 +187,7 @@
       <div id="pairs-summary" hidden>
         <h2>Your score</h2>
         <p class="game-total"><strong id="pairs-total"></strong> <span id="pairs-max"></span></p>
+        <p class="game-stats" id="pairs-records" hidden></p>
         <ol class="game-summary-list" id="pairs-list"></ol>
         <button class="btn btn-primary btn-block" type="button" id="pairs-again">
           <i class="fas fa-redo" aria-hidden="true"></i> Play another set</button>

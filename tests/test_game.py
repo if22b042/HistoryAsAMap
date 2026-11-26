@@ -112,13 +112,11 @@ def test_puzzle_hides_the_answers(client, events):
     assert data["date"] == _today() and data["is_today"]
     assert len(data["rounds"]) == game.EVENTS_PER_DAY
     for round_ in data["rounds"]:
-        assert set(round_) == {"index", "title", "date", "year", "excerpt", "category"}
+        assert set(round_) == {"index", "title", "date", "year", "category"}
     raw = response.get_data(as_text=True)
     for event in events:
         assert f'"id": {event.id},' not in raw and f'"id":{event.id},' not in raw
         assert event.wiki_url not in raw
-        if event.country:
-            assert event.country not in json.dumps([r["excerpt"] for r in data["rounds"]])
 
 
 def test_puzzle_for_a_date_matches_today(client, events):
@@ -226,7 +224,7 @@ def test_practice_set_hides_the_answers(client, events):
     for event in events:
         assert event.wiki_url not in raw
     for round_ in data["rounds"]:
-        assert set(round_) == {"index", "title", "date", "year", "excerpt", "category"}
+        assert set(round_) == {"index", "title", "date", "year", "category"}
 
 
 def test_practice_sets_are_random(client, events):
@@ -942,35 +940,54 @@ def test_second_hint_names_the_country_or_the_region(client, events):
     for index in range(game.EVENTS_PER_DAY):
         event = _today_event(index)
         data = client.post("/api/game/hint", json={"date": day.isoformat(), "index": index, "level": 2}).json
-        assert data == ({"level": 2, "kind": "country", "text": event.country} if event.country
+        assert data == ({"level": 2, "kind": "country",
+                         "text": game.place_phrase(event.country, event.year)} if event.country
                         else {"level": 2, "kind": "region", "text": game.region_at(event.lat, event.lon)})
 
 
-def test_first_hint_is_the_rest_of_the_description(app, client, make_event):
+def test_first_hint_is_the_description(app, client, make_event):
     summary = ("The Battle of Somewhere was fought by the Spanish army near a river. It began at dawn and "
                "lasted a long day in the hills. Afterwards the Spanish retreated to the coast in good order. "
                "Historians still argue about how many Spanish soldiers fought. Later the town grew around the field.")
     event = make_event("Battle of Somewhere", country="Spain", summary=summary)
-    shown = game.excerpt(event)
     hint = game.hint_dict(event, 1)
     assert hint["kind"] == "description" and hint["level"] == 1
     assert "Spanish" not in hint["text"] and "[Southern Europe]" in hint["text"]
-    assert "Historians" in hint["text"] and "It began at dawn" not in hint["text"]
-    assert shown.startswith("The Battle of Somewhere") and hint["text"] not in shown
+    assert hint["text"].startswith(game.excerpt(event))  # the excerpt, then the rest
+    assert "Historians" in hint["text"] and "It began at dawn" in hint["text"]
+
+
+def test_round_has_no_description_in_easy_or_hard_mode(app, make_event):
+    event = make_event("Battle of Somewhere", summary="The Battle of Somewhere was fought in 1815. " * 6)
+    easy, hard = game.round_dict(0, event), game.round_dict(0, event, hard=True)
+    assert set(easy) == {"index", "title", "date", "year", "category"}
+    assert set(hard) == {"index", "title", "date", "year", "category"}
+
+
+def test_second_hint_and_result_use_the_modern_day_phrase(app, make_event):
+    bc = make_event("Battle of Zama", year=-202, country="Algeria", summary="A battle. " * 3)
+    assert game.hint_dict(bc, 2) == {"level": 2, "kind": "country", "text": "in modern-day Algeria"}
+    assert game.answer_dict(bc)["place"] == "in modern-day Algeria"
+    state = make_event("Battle of Manzikert", year=1071, country="Fatimid Caliphate", summary="A battle. " * 3)
+    assert game.answer_dict(state)["place"] == "in the Fatimid Caliphate"
+    assert game.hint_dict(state, 2)["text"] == "in the Fatimid Caliphate"
+    assert game.answer_dict(make_event("Nowhere", country=None))["place"] is None
 
 
 def test_first_hint_hides_years_in_hard_mode_and_falls_back_to_the_region(app, make_event):
     long = ("The Battle of Somewhere was fought. " * 6) + "In 1815 the town fell. It was rebuilt by 1850."
     hard = game.hint_dict(make_event("Battle of Somewhere", summary=long), 1, hard=True)
     assert "1815" not in hard["text"] and "1850" not in hard["text"] and "____" in hard["text"]
-    short = make_event("Short Battle", lat=48.85, lon=2.35, summary=("A short summary. " * 2))
+    easy = game.hint_dict(make_event("Battle of Elsewhere", summary=long), 1)
+    assert "1815" in easy["text"]
+    short = make_event("Short Battle", lat=48.85, lon=2.35, summary="")
     assert game.hint_dict(short, 1) == {"level": 1, "kind": "region", "text": "Western Europe"}
 
 
 def test_long_hint_is_cut_cleanly(app, make_event):
     text = "A sentence about the siege goes on and on, with the [Balkans] too. " * 30
     hint = game.hint_dict(make_event("Siege", summary=text), 1)["text"]
-    assert len(hint) <= game.HINT_MAX_CHARS + 1 and hint.endswith("…") and hint.count("[") == hint.count("]")
+    assert len(hint) <= game.EXCERPT_MAX + game.HINT_MAX_CHARS + 2 and hint.endswith("…") and hint.count("[") == hint.count("]")
 
 
 def test_hint_endpoint_for_practice_and_bad_input(client, events):
